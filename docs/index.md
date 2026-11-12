@@ -79,8 +79,9 @@ times relative to jax-healpy on GPU in 32-bit precision):
 ![Benchmark of the pixel functions](benchmarks/chart-default-n10000000.png#only-light){ width="600" .centered }
 ![Benchmark of the pixel functions](benchmarks/chart-darkbackground-n10000000.png#only-dark){ width="600" .centered }
 
-The spherical harmonic transforms, computed by ducc0 on CPU and by s2fft on GPU, are not part
-of this benchmark.
+On a GPU node with an NVIDIA H100, the spherical harmonic transforms of ducc0, on the 24 cores of
+the CPU that come with the GPU, are 6.6 to 44 times faster than those of s2fft on the GPU. The
+[Benchmarks](benchmarks.md) page details both benchmarks and how to run them.
 
 ## Documentation Contents
 

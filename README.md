@@ -110,7 +110,7 @@ Execution time of the pixel functions on 10 million points, relative to jax-heal
   <img alt="Performance Benchmark" src="https://raw.githubusercontent.com/CMBSciPol/jax-healpy/main/docs/benchmarks/chart-default-n10000000.png">
 </picture>
 
-The pixel functions run about 10 times faster than healpy on CPU and up to 1000 times faster on GPU. The spherical harmonic transforms, computed by ducc0 on CPU and by s2fft on GPU, are not part of this benchmark.
+The pixel functions run about 10 times faster than healpy on CPU and up to 1000 times faster on GPU. On a GPU node with an NVIDIA H100, the spherical harmonic transforms of ducc0, on the 24 cores of the CPU that come with the GPU, are 6.6 to 44 times faster than those of s2fft on the GPU. The [Benchmarks](https://jax-healpy.readthedocs.io/en/latest/benchmarks/) page details both benchmarks and how to run them.
 
 ## Documentation
 
