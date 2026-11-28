@@ -8,7 +8,7 @@ import jax_healpy as hp
 
 
 @pytest.mark.parametrize('nest', [False, True])
-@pytest.mark.parametrize('nside', [1, 16, 256, 8388608])
+@pytest.mark.parametrize('nside', [1, 16, 256, 8192, 8388608])
 def test_pix2loc_matches_healpy(nside: int, nest: bool) -> None:
     npix = hp.nside2npix(nside)
     pixels = np.unique(np.linspace(0, npix - 1, 1000).astype(np.int64))
@@ -18,6 +18,12 @@ def test_pix2loc_matches_healpy(nside: int, nest: bool) -> None:
     assert_allclose(z, expected_z, rtol=1e-15, atol=1e-15)
     assert_allclose(sin_theta, np.hypot(x, y), rtol=1e-14)
     assert_allclose(phi, healpy.pix2ang(nside, pixels, nest=nest)[1], rtol=1e-15)
+
+
+@pytest.mark.parametrize('nest', [False, True])
+def test_pix2loc_rejects_float_pixels(nest: bool) -> None:
+    with pytest.raises(TypeError, match='ipix must be integers'):
+        hp.pix2loc(16, np.array([3.7]), nest=nest)
 
 
 @pytest.mark.parametrize('nest', [False, True])

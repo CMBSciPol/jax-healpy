@@ -958,7 +958,7 @@ def _pix2i_cap_ring(nside: int, pixels: ArrayLike) -> Array:
     ncap = 2 * nside * (nside - 1)
     arg = jnp.where(pixels < ncap, 1 + 2 * pixels, 2 * (npixel - pixels) - 1)
     # cast to float before sqrt so it follows the x64 flag regardless of pixels dtype
-    return (1 + jnp.sqrt(arg.astype(float)).astype(int)) >> 1
+    return (1 + jnp.sqrt(arg.astype(float)).astype(arg.dtype)) >> 1
 
 
 def _pix2i_equatorial_region_ring(nside: int, pixels: ArrayLike) -> Array:
@@ -1558,12 +1558,17 @@ def pix2loc(nside: int, ipix: ArrayLike, nest: bool = False) -> tuple[Array, Arr
     0.04166667 0.99913157 0.00000000
     """
     check_nside(nside, nest=nest)
+    ipix = jnp.asarray(ipix)
+    if not jnp.issubdtype(ipix.dtype, jnp.integer):
+        raise TypeError(f'ipix must be integers, got {ipix.dtype}')
+    # int32 when nside allows
+    ipix = ipix.astype(_pixel_dtype_for(nside))
     if nest:
         return _pix2loc_nest(nside, ipix)
     return _pix2loc_ring(nside, ipix)
 
 
-def _pix2loc_ring(nside: int, pixels: ArrayLike) -> tuple[Array, Array, Array]:
+def _pix2loc_ring(nside: int, pixels: Array) -> tuple[Array, Array, Array]:
     npixel = nside2npix(nside)
     ncap = 2 * nside * (nside - 1)
     # in the polar caps, iring is counted from the closest pole
@@ -1573,9 +1578,9 @@ def _pix2loc_ring(nside: int, pixels: ArrayLike) -> tuple[Array, Array, Array]:
     return z, sin_theta, phi
 
 
-def _pix2loc_nest(nside: int, pixels: ArrayLike) -> tuple[Array, Array, Array]:
+def _pix2loc_nest(nside: int, pixels: Array) -> tuple[Array, Array, Array]:
     """Convert a pixel number in NESTED ordering to (z, sin_theta, phi) (Healpix C++ pix2loc)"""
-    ix, iy, face_num = _pix2xyf_nest(nside, jnp.asarray(pixels).astype(_pixel_dtype_for(nside)))
+    ix, iy, face_num = _pix2xyf_nest(nside, pixels)
 
     # ring index of the pixel center, counted from the North pole
     jr = _jrll(face_num) * nside - ix - iy - 1
