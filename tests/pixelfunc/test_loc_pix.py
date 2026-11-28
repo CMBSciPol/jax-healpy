@@ -20,6 +20,15 @@ def test_pix2loc_matches_healpy(nside: int, nest: bool) -> None:
     assert_allclose(phi, healpy.pix2ang(nside, pixels, nest=nest)[1], rtol=1e-15)
 
 
+@pytest.mark.parametrize('nside', [4096, 8192, 2**26, 2**29])
+def test_pix2loc_cap_ring_boundaries_match_healpy(nside: int, x64: bool, cap_ring_boundaries: np.ndarray) -> None:
+    z, _, phi = hp.pix2loc(nside, jnp.asarray(cap_ring_boundaries))
+    # a pixel put in the adjacent ring is off by more than 1e-5 in z, and by much more in phi
+    tolerance = 1e-15 if x64 else 1e-6
+    assert_allclose(z, healpy.pix2vec(nside, cap_ring_boundaries)[2], rtol=tolerance, atol=tolerance)
+    assert_allclose(phi, healpy.pix2ang(nside, cap_ring_boundaries)[1], rtol=tolerance)
+
+
 @pytest.mark.parametrize('nest', [False, True])
 def test_pix2loc_rejects_float_pixels(nest: bool) -> None:
     with pytest.raises(TypeError, match='ipix must be integers'):

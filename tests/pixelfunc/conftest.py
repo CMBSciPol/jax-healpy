@@ -2,6 +2,8 @@ import numpy as np
 import pytest
 from jaxtyping import Array
 
+import jax_healpy as hp
+
 
 @pytest.fixture
 def theta0() -> Array:
@@ -34,3 +36,19 @@ def vec0() -> np.ndarray:
             [3.60726427e-02, 3.60726425e-02, -9.98697917e-01],
         ]
     )
+
+
+@pytest.fixture
+def cap_ring_boundaries(nside: int, x64: bool) -> np.ndarray:
+    """RING pixels at the boundaries of sampled rings of both polar caps.
+
+    The first pixel of the ring i of the north cap, 2i(i-1), and the last pixel of the ring i-1,
+    with their mirrors in the south cap: the ring index is found there from the square root of a
+    perfect square, (2i-1)**2, or of the integer just below it.
+    """
+    if not x64 and nside > 8192:
+        pytest.skip('the pixels exceed the int32 range; requires 64-bit precision')
+    rings = np.unique(np.linspace(2, nside - 1, 2000).astype(np.int64))
+    first = 2 * rings * (rings - 1)
+    north = np.concatenate([first, first - 1])
+    return np.concatenate([north, hp.nside2npix(nside) - 1 - north])

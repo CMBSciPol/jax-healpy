@@ -956,9 +956,23 @@ def _pix2i_cap_ring(nside: int, pixels: ArrayLike) -> Array:
     # so select its argument first and evaluate a single square root
     npixel = nside2npix(nside)
     ncap = 2 * nside * (nside - 1)
+    # arg < 2 npix, below 2**31 when the pixels are int32 (up to nside 8192)
     arg = jnp.where(pixels < ncap, 1 + 2 * pixels, 2 * (npixel - pixels) - 1)
-    # cast to float before sqrt so it follows the x64 flag regardless of pixels dtype
-    return (1 + jnp.sqrt(arg.astype(float)).astype(arg.dtype)) >> 1
+    return (1 + _isqrt(arg)) >> 1
+
+
+def _isqrt(arg: Array) -> Array:
+    """Integer square root of non-negative integers (isqrt of Healpix C++)
+
+    (isqrt(arg) + 1)**2 must fit in the dtype of arg.
+    """
+    # cast to float before sqrt so it follows the x64 flag regardless of the dtype of arg
+    root = jnp.sqrt(arg.astype(float)).astype(arg.dtype)
+    # the float cannot hold every arg beyond 2**24 (float32) or 2**53 (float64): the root of a
+    # perfect square may then fall on either side of it, but stays within 1 of the exact one
+    square = root * root
+    # (root + 1)**2 <= arg, with a single multiplication
+    return root - (square > arg) + (square <= arg - 2 * root - 1)
 
 
 def _pix2i_equatorial_region_ring(nside: int, pixels: ArrayLike) -> Array:
