@@ -42,14 +42,15 @@ The spherical harmonic transforms are computed by an additional library, which d
 # On CPU: ducc0
 pip install "jax-healpy[cpu]"
 
-# On GPU: s2fft, here with NVIDIA CUDA 13 support
-pip install "jax-healpy[gpu]" "jax[cuda13]"
+# On an NVIDIA GPU: s2fft with its CUDA plugin, and JAX, here with CUDA 13 (or cuda12)
+pip install "jax-healpy[cuda13]"
 ```
 
-The extra `gpu` requires an s2fft more recent than 1.5.0, its latest release, whose transforms of polarization are wrong by a few percent on HEALPix maps. Until this version is released, install s2fft from GitHub in the same command, which requires git and a C++ compiler:
+The extras `cuda12` and `cuda13` require an s2fft more recent than 1.5.0, its latest release, whose transforms of polarization are wrong by a few percent on HEALPix maps, and which has no CUDA plugin. Until this version is released ([#121](https://github.com/CMBSciPol/jax-healpy/issues/121)), install s2fft and its plugin from GitHub, which requires git, a C++ compiler and the CUDA toolkit:
 
 ```bash
-pip install "jax-healpy[gpu]" "jax[cuda13]" "s2fft @ git+https://github.com/astro-informatics/s2fft"
+pip install jax-healpy "jax[cuda13]" "s2fft @ git+https://github.com/astro-informatics/s2fft" \
+    "s2fft-cuda13-plugin @ git+https://github.com/astro-informatics/s2fft#subdirectory=plugins/s2fft-cuda/cuda13"
 ```
 
 ## Quick Start
@@ -80,7 +81,7 @@ reconstructed_map = hp.alm2map(alm, nside=nside, lmax=128)
 
 jax-healpy follows JAX's precision setting and **does not enable 64-bit precision on import** (since v0.7). By default JAX uses 32-bit.
 
-**We recommend enabling 64-bit precision** for almost all uses. Do it before the first array operation:
+**We recommend enabling 64-bit precision** for almost all uses, and the spherical harmonic transforms of s2fft, on GPU, require it. Do it before the first array operation:
 
 ```python
 import jax

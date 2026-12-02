@@ -126,7 +126,8 @@ spherical harmonic functions, `bad_mask` in `map2alm` and `map2alm_spin`, `get_c
 ### Precision
 
 JAX computes in 32-bit precision by default. Enable 64-bit precision at the start of the
-program, otherwise jax-healpy warns at the first call:
+program, otherwise jax-healpy warns at the first call, and the transforms of s2fft raise an
+error:
 
 ```python
 import jax
@@ -136,8 +137,9 @@ jax.config.update('jax_enable_x64', True)
 
 In 64-bit precision, the spherical harmonic transforms agree with healpy to about
 $10^{-12}$ or better. In 32-bit precision, those of ducc0, the default on CPU, agree to
-about $10^{-7}$ at all resolutions. Those of s2fft reach relative differences of $10^{-4}$
-to $10^{-3}$ at `nside = 64`, which grow with `nside`, especially for the $B$ modes (see
+about $10^{-7}$ at all resolutions. Those of s2fft (`method='jax'` and `'jax_cuda'`) require
+64-bit precision and raise a `RuntimeError` without it: in 32-bit precision, their Wigner-d
+recursions lose accuracy as the resolution grows (see
 [Agreement with healpy](polarization.md#agreement-with-healpy)).
 
 The pixel indices are 32-bit integers up to `nside = 8192`, and 64-bit integers above, which

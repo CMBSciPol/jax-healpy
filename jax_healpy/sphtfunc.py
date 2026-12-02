@@ -27,10 +27,12 @@ import numpy as np
 from jax.typing import ArrayLike
 from jaxtyping import Array, Bool, Complex, Float, Inexact, Integer, PRNGKeyArray
 
-# Two side effects of importing s2fft are undone:
+# Three side effects of importing s2fft are undone:
 # - s2fft checks the precision when it is imported, before the users had a chance to enable
 #   64-bit precision after importing jax-healpy. Its logger is disabled during the import:
-#   jax-healpy warns instead when the transforms are called (see warn_if_not_x64).
+#   jax-healpy checks the precision instead when the transforms are called (see _check_x64).
+# - s2fft warns when its CUDA plugin is not installed, whereas only method='jax_cuda' requires
+#   it: the warning is ignored during the import.
 # - s2fft.recursions.price_mcewen ignores all the warnings of the process, with
 #   warnings.filterwarnings('ignore'): catch_warnings restores the filters after the import.
 #   Only the warnings that s2fft meant to hide are then ignored: in 32-bit precision, JAX
@@ -41,6 +43,7 @@ _s2fft_logger_disabled = _s2fft_logger.disabled
 _s2fft_logger.disabled = True
 try:
     with warnings.catch_warnings():
+        warnings.filterwarnings('ignore', message='The s2fft CUDA plugin is not installed', category=UserWarning)
         from s2fft.recursions.price_mcewen import generate_precomputes_jax
         from s2fft.transforms import spherical
 except ImportError:
@@ -79,7 +82,7 @@ ReturnType = TypeVar('ReturnType')
 
 
 _INSTALL_DUCC0 = 'install it with `pip install "jax-healpy[cpu]"`'
-_INSTALL_S2FFT = 'install it with `pip install "jax-healpy[gpu]"`'
+_INSTALL_S2FFT = 'install it with `pip install "jax-healpy[cuda13]"`, or `"jax-healpy[cuda12]"` for CUDA 12'
 
 
 def _s2fft_is_available() -> bool:
@@ -292,7 +295,8 @@ def _default_method() -> str:
         if not _ducc0.is_available():
             raise ImportError(
                 'The spherical harmonic transforms require an optional library: ducc0 to compute them on CPU '
-                '(`pip install "jax-healpy[cpu]"`) or s2fft to compute them on GPU (`pip install "jax-healpy[gpu]"`).'
+                '(`pip install "jax-healpy[cpu]"`) or s2fft to compute them on an NVIDIA GPU '
+                '(`pip install "jax-healpy[cuda13]"`, or `"jax-healpy[cuda12]"` for CUDA 12).'
             )
         raise ImportError(
             f"Missing optional library 's2fft', which computes the spherical harmonic transforms on {backend.upper()}: "
@@ -316,6 +320,8 @@ def _resolve_method(method: str | None) -> str:
         method = _default_method()
         if method == 'ducc0':
             _ducc0.check_import()
+        else:
+            _check_x64(method)
         return method
     if method == 'jax_healpy':
         # s2fft would accept it, but its healpy wrappers have no lowering rule (the compilation
@@ -331,9 +337,26 @@ def _resolve_method(method: str | None) -> str:
         if not _ducc0.is_available():
             raise ImportError(f"Missing optional library 'ducc0', required by method='ducc0': {_INSTALL_DUCC0}.")
         _ducc0.check_import()
-    elif not _s2fft_is_available():
-        raise ImportError(f"Missing optional library 's2fft', required by method={method!r}: {_INSTALL_S2FFT}.")
+    else:
+        if not _s2fft_is_available():
+            raise ImportError(f"Missing optional library 's2fft', required by method={method!r}: {_INSTALL_S2FFT}.")
+        _check_x64(method)
     return method
+
+
+def _check_x64(method: str) -> None:
+    """Raise a ``RuntimeError`` if JAX does not use 64-bit precision, which the transforms of s2fft require.
+
+    In 32-bit precision, the Wigner-d recursions of s2fft lose their accuracy as the resolution
+    grows, and s2fft refuses to compute them. The check runs before the transform is traced, so
+    that the error names the backend and the alternatives.
+    """
+    if not jax.config.read('jax_enable_x64'):
+        raise RuntimeError(
+            f'The transforms of s2fft (method={method!r}) require 64-bit precision. Enable it with '
+            "jax.config.update('jax_enable_x64', True) at the start of the program, or pass "
+            "method='ducc0' to compute the transforms on the CPU with ducc0."
+        )
 
 
 def _with_default_method(func: Callable[Param, ReturnType]) -> Callable[Param, ReturnType]:

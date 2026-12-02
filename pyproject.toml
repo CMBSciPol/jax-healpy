@@ -44,14 +44,18 @@ dependencies = [
 dynamic = ['version']
 
 [project.optional-dependencies]
-# The libraries that compute the spherical harmonic transforms: ducc0 on CPU, s2fft on GPU
+# The libraries that compute the spherical harmonic transforms: ducc0 on CPU, and s2fft on NVIDIA
+# GPUs, with its CUDA plugin and JAX for CUDA 12 or 13. s2fft 1.5.0 computes the spin transforms on
+# HEALPix maps with errors of a few percent, fixed by
+# https://github.com/astro-informatics/s2fft/pull/387.
 cpu = [
     'ducc0',
 ]
-gpu = [
-    # s2fft 1.5.0 computes the spin transforms on HEALPix maps with errors of a few percent, fixed
-    # by https://github.com/astro-informatics/s2fft/pull/387.
-    's2fft>1.5.0',
+cuda12 = [
+    's2fft[cuda12]>1.5.0',
+]
+cuda13 = [
+    's2fft[cuda13]>1.5.0',
 ]
 
 [project.urls]
@@ -74,6 +78,8 @@ dev = [
     'pytest-rerunfailures',
     'pytest-xdist',
     'PyYAML',
+    # s2fft without its CUDA plugin, for the tests on CPU
+    's2fft>1.5.0',
 ]
 docs = [
     'healpy>=1.20',
@@ -85,7 +91,12 @@ docs = [
 ]
 # The runner of the git hooks, which the CI installs alone
 hooks = ['prek']
-cuda =['jax[cuda13]>=0.10.0']
+
+[tool.uv]
+# An environment holds the CUDA plugins of JAX and s2fft for a single version of CUDA
+conflicts = [
+    [{extra = 'cuda12'}, {extra = 'cuda13'}],
+]
 
 [tool.uv.sources]
 s2fft = { git = "https://github.com/astro-informatics/s2fft" }

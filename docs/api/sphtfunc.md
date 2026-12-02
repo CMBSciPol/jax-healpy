@@ -5,7 +5,8 @@ Spherical harmonic transforms between HEALPix maps and spherical harmonic coeffi
 
 !!! note
     The transforms require a library that is installed by an extra dependency: ducc0 on CPU
-    (`pip install "jax-healpy[cpu]"`) or s2fft on GPU (`pip install "jax-healpy[gpu]"`). See the
+    (`pip install "jax-healpy[cpu]"`) or s2fft on NVIDIA GPU (`pip install "jax-healpy[cuda13]"`, or
+    `cuda12` for CUDA 12). See the
     [installation](../user-guide/installation.md#spherical-harmonic-transforms).
 
 ## Transform backends
@@ -16,13 +17,14 @@ functions:
 | `method` | Library | Extra | Runs on |
 |---|---|---|---|
 | `'ducc0'` | [ducc0](https://pypi.org/project/ducc0/), in C++ | `cpu` | CPU, on all the physical cores |
-| `'jax'` | [s2fft](https://github.com/astro-informatics/s2fft), in JAX | `gpu` | CPU and GPU |
-| `'jax_cuda'` | s2fft, with its CUDA kernel for the Fourier transforms along the rings | `gpu` | NVIDIA GPU |
+| `'jax'` | [s2fft](https://github.com/astro-informatics/s2fft), in JAX | `cuda12` or `cuda13` | CPU and GPU |
+| `'jax_cuda'` | s2fft, with its CUDA kernel for the Fourier transforms along the rings | `cuda12` or `cuda13` | NVIDIA GPU |
 
 With any of them, the functions can be compiled by `jax.jit`, batched by `jax.vmap` and
 differentiated, and they return the same results to rounding errors. The transforms of s2fft
 require `lmax >= 2 * nside - 1` and raise a `NotImplementedError` below, whereas those of ducc0,
-like those of healpy, accept any `lmax`.
+like those of healpy, accept any `lmax`. The transforms of s2fft also require 64-bit precision, and
+raise a `RuntimeError` without it, whereas those of ducc0 run in the precision of JAX.
 
 By default, `'ducc0'` is used when the computations run on CPU and ducc0 is installed, and `'jax'`
 otherwise. The device is the default one of JAX, which `jax.default_device` can change: on a
@@ -42,8 +44,8 @@ up to twice slower. On Linux, the physical cores are read from the CPU topology;
 uses all the logical CPUs. The environment variable `DUCC0_NUM_THREADS` or, if it is not set,
 `OMP_NUM_THREADS` sets the number of threads instead.
 
-`'jax_cuda'` shortens the compilation of the transforms on GPU. It requires s2fft to be
-[built from source with CUDA](https://github.com/astro-informatics/s2fft#cuda-extension-support).
+`'jax_cuda'` shortens the compilation of the transforms on GPU. It requires the CUDA plugin of
+s2fft, which the extras `cuda12` and `cuda13` install.
 
 The maps to transform must be real: complex maps raise a `TypeError`.
 

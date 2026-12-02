@@ -137,7 +137,7 @@ def test_precompute_harmonic_transforms_smoke() -> None:
 )
 def test_precompute_harmonic_transforms_require_s2fft(mocker: MockerFixture, precompute) -> None:
     mocker.patch.object(sphtfunc, '_s2fft_is_available', return_value=False)
-    with pytest.raises(ImportError, match=r"Missing optional library 's2fft'.*jax-healpy\[gpu\]"):
+    with pytest.raises(ImportError, match=r"Missing optional library 's2fft'.*jax-healpy\[cuda13\]"):
         precompute(32, lmax=63)
 
 

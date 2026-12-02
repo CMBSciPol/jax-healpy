@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** the `gpu` extra is replaced by `cuda12` and `cuda13`, which install s2fft with its CUDA plugin, which `method='jax_cuda'` requires, and JAX for CUDA 12 or 13: `pip install "jax-healpy[gpu]" "jax[cuda13]"` becomes `pip install "jax-healpy[cuda13]"`. Like the `gpu` extra, they require an s2fft more recent than 1.5.0, which is not released yet (#122)
+- **Breaking:** in 32-bit precision, the transforms of s2fft, `method='jax'` and `'jax_cuda'`, raise a `RuntimeError`, as s2fft no longer computes its Wigner-d recursions without 64-bit precision. They lost accuracy as the resolution grew, with relative differences to healpy of $10^{-4}$ at nside 64. The transforms of ducc0 still run in 32-bit precision (#122)
+
 ## [0.10.0] - 2026-12-02
 
 ### Changed

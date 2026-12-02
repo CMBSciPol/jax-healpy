@@ -91,8 +91,27 @@ def test_method_ducc0_requires_ducc0(name: str, installed: Callable[..., None]) 
 @pytest.mark.parametrize('method', ['jax', 'jax_cuda'])
 def test_method_jax_requires_s2fft(name: str, method: str, installed: Callable[..., None]) -> None:
     installed(ducc0=True, s2fft=False)
-    with pytest.raises(ImportError, match=rf"Missing optional library 's2fft', required by method='{method}'.*\[gpu\]"):
+    with pytest.raises(
+        ImportError, match=rf"Missing optional library 's2fft', required by method='{method}'.*jax-healpy\[cuda13\]"
+    ):
         transforms(method)[name]()
+
+
+@pytest.mark.parametrize('name', FUNCTIONS)
+@pytest.mark.parametrize('method', ['jax', 'jax_cuda'])
+def test_method_jax_requires_x64(name: str, method: str, installed: Callable[..., None]) -> None:
+    """In 32-bit precision, the transforms of s2fft are refused before they are traced."""
+    installed(ducc0=True, s2fft=True)
+    expected = rf"transforms of s2fft \(method='{method}'\) require 64-bit precision.*method='ducc0'"
+    with jax.enable_x64(False), pytest.raises(RuntimeError, match=expected):
+        transforms(method)[name]()
+
+
+def test_default_method_jax_requires_x64(installed: Callable[..., None]) -> None:
+    """The transforms of s2fft also require 64-bit precision when they are the default ones."""
+    installed(ducc0=False, s2fft=True, backend='gpu')
+    with jax.enable_x64(False), pytest.raises(RuntimeError, match=r"s2fft \(method='jax'\) require 64-bit precision"):
+        transforms(None)['map2alm']()
 
 
 @pytest.mark.parametrize(
@@ -144,7 +163,9 @@ def test_explicit_method_jax_does_not_warn(installed: Callable[..., None]) -> No
 def test_default_method_requires_s2fft_on_gpu(installed: Callable[..., None]) -> None:
     """ducc0 is not used silently when JAX runs on a GPU: the transforms would leave it."""
     installed(ducc0=True, s2fft=False, backend='gpu')
-    with pytest.raises(ImportError, match=r"Missing optional library 's2fft'.*on GPU.*\[gpu\].*method='ducc0'"):
+    with pytest.raises(
+        ImportError, match=r"Missing optional library 's2fft'.*on GPU.*jax-healpy\[cuda13\].*method='ducc0'"
+    ):
         select_default_method()
 
 
@@ -161,7 +182,7 @@ def test_default_method_follows_the_default_device(installed: Callable[..., None
 @pytest.mark.parametrize('name', FUNCTIONS)
 def test_default_method_requires_a_library(name: str, backend: str, installed: Callable[..., None]) -> None:
     installed(ducc0=False, s2fft=False, backend=backend)
-    with pytest.raises(ImportError, match=r'require an optional library.*jax-healpy\[cpu\].*jax-healpy\[gpu\]'):
+    with pytest.raises(ImportError, match=r'require an optional library.*jax-healpy\[cpu\].*jax-healpy\[cuda13\]'):
         transforms(None)[name]()
 
 
