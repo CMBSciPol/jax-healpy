@@ -7,7 +7,7 @@ repos:
     - --all
 
 - repo: https://github.com/astral-sh/ruff-pre-commit
-  rev: v0.17.4
+  rev: v0.17.6
   hooks:
     - id: ruff-check
     - id: ruff-format
@@ -22,7 +22,7 @@ repos:
       name: nbqa ruff formatting
 
 - repo: https://github.com/kynan/nbstripout
-  rev: 0.9.1
+  rev: 0.9.2
   hooks:
   - id: nbstripout
     name: notebook stripping
@@ -39,7 +39,7 @@ repos:
   - id: check-merge-conflict
 
 - repo: https://github.com/astral-sh/uv-pre-commit
-  rev: 0.13.7
+  rev: 0.13.10
   hooks:
   - id: uv-lock
 
@@ -50,6 +50,6 @@ repos:
     files: ^jax_healpy/
 
 - repo: https://github.com/zizmorcore/zizmor-pre-commit
-  rev: v1.32.0
+  rev: v1.33.1
   hooks:
   - id: zizmor
