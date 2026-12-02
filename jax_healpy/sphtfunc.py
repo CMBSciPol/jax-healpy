@@ -16,6 +16,7 @@
 
 import inspect
 import logging
+import os
 import warnings
 from collections.abc import Callable
 from functools import wraps
@@ -26,6 +27,35 @@ import jax.numpy as jnp
 import numpy as np
 from jax.typing import ArrayLike
 from jaxtyping import Array, Bool, Complex, Float, Inexact, Integer, PRNGKeyArray
+
+# The options of s2fft with which method='jax_cuda' computes the Fourier transforms along the rings
+# and the Legendre step on the CUDA kernels of s2fft, with the classical recursion in ell
+_S2FFT_OPTIONS = {
+    'S2FFT_EXP_PM_PSHT_ENABLE': True,
+    'S2FFT_EXP_PM_PSHT_LEGENDRE': True,
+    'S2FFT_EXP_PM_PSHT_LEGENDRE_PRICE_MCEWEN': False,
+}
+
+
+def _set_s2fft_options(config: Any) -> None:
+    """Set the options of s2fft, ``s2fft.config``, with which ``'jax_cuda'`` runs on its CUDA kernels.
+
+    s2fft reads its options from the environment variables of the same name when it is imported:
+    an option whose variable is set keeps its value. An option that the installed s2fft does not
+    have, or an s2fft without options (``config`` is None), is left as it is. The options are
+    global, and s2fft reads them when its transforms are traced: they are set once, when
+    jax-healpy is imported, so that every transform is traced with them.
+    """
+    if config is None:
+        return
+    for name, value in _S2FFT_OPTIONS.items():
+        if name in os.environ:
+            continue
+        try:
+            config.update(name, value)
+        except KeyError:
+            pass
+
 
 # Three side effects of importing s2fft are undone:
 # - s2fft checks the precision when it is imported, before the users had a chance to enable
@@ -44,12 +74,15 @@ _s2fft_logger.disabled = True
 try:
     with warnings.catch_warnings():
         warnings.filterwarnings('ignore', message='The s2fft CUDA plugin is not installed', category=UserWarning)
+        import s2fft
         from s2fft.recursions.price_mcewen import generate_precomputes_jax
         from s2fft.transforms import spherical
+        from s2fft.utils import healpix_ffts
 except ImportError:
     _S2FFT_IS_AVAILABLE = False
 else:
     _S2FFT_IS_AVAILABLE = True
+    _set_s2fft_options(getattr(s2fft, 'config', None))
     warnings.filterwarnings('ignore', message='Explicitly requested dtype', category=UserWarning, module=r's2fft\.')
 finally:
     _s2fft_logger.disabled = _s2fft_logger_disabled
@@ -88,6 +121,11 @@ _INSTALL_S2FFT = 'install it with `pip install "jax-healpy[cuda13]"`, or `"jax-h
 def _s2fft_is_available() -> bool:
     """Whether s2fft is installed."""
     return _S2FFT_IS_AVAILABLE
+
+
+def _s2fft_cuda_is_available() -> bool:
+    """Whether s2fft is installed with its CUDA plugin, which ``method='jax_cuda'`` requires."""
+    return _S2FFT_IS_AVAILABLE and getattr(healpix_ffts, '_s2fft', None) is not None
 
 
 def requires_s2fft(func: Callable[Param, ReturnType]) -> Callable[Param, ReturnType]:
@@ -279,28 +317,26 @@ def _default_platform() -> str:
 def _default_method() -> str:
     """Return the transform backend used when none is requested.
 
-    The transforms of ducc0 only run on CPU, where they are orders of magnitude faster than those
-    of s2fft: they are the default there, if ducc0 is installed. The device is the default one of
-    JAX, which ``jax.default_device`` can change. Those of s2fft are the default on
-    the other devices. They are also used on CPU when ducc0 is missing, with a warning emitted once
-    per session.
+    When the default device of JAX, which ``jax.default_device`` can change, is a GPU and the CUDA
+    plugin of s2fft is installed, as the extras ``cuda12`` and ``cuda13`` install it, the default is
+    ``'jax_cuda'``. Otherwise, it is ducc0, if it is installed: its transforms run on the CPU,
+    orders of magnitude faster than those of s2fft there, and the data on a GPU are transferred
+    to it. Without ducc0, the transforms of s2fft in JAX, ``'jax'``, are used, with a warning
+    emitted once per session on CPU.
 
-    An ``ImportError`` is raised if the library of the default backend is not installed.
+    An ``ImportError`` is raised if neither ducc0 nor s2fft is installed.
     """
     global _warned_slow_on_cpu
     backend = _default_platform()
-    if backend == 'cpu' and _ducc0.is_available():
+    if backend == 'gpu' and _s2fft_cuda_is_available():
+        return 'jax_cuda'
+    if _ducc0.is_available():
         return 'ducc0'
     if not _s2fft_is_available():
-        if not _ducc0.is_available():
-            raise ImportError(
-                'The spherical harmonic transforms require an optional library: ducc0 to compute them on CPU '
-                '(`pip install "jax-healpy[cpu]"`) or s2fft to compute them on an NVIDIA GPU '
-                '(`pip install "jax-healpy[cuda13]"`, or `"jax-healpy[cuda12]"` for CUDA 12).'
-            )
         raise ImportError(
-            f"Missing optional library 's2fft', which computes the spherical harmonic transforms on {backend.upper()}: "
-            f"{_INSTALL_S2FFT}. To compute them on the CPU with ducc0 instead, pass method='ducc0'."
+            'The spherical harmonic transforms require an optional library: ducc0 to compute them on CPU '
+            '(`pip install "jax-healpy[cpu]"`) or s2fft to compute them on an NVIDIA GPU '
+            '(`pip install "jax-healpy[cuda13]"`, or `"jax-healpy[cuda12]"` for CUDA 12).'
         )
     if backend == 'cpu' and not _warned_slow_on_cpu:
         _warned_slow_on_cpu = True
@@ -897,8 +933,7 @@ def _alm2map_core(
         # For spin=2 with E and B modes: _s a_lm = -(E_lm + i B_lm)
         alm_spin = -(alm_plus + 1j * alm_minus)
 
-        # Generate precomputes for spin-s transform
-        precomps = generate_precomputes_jax(L, spin, sampling, nside, False)
+        precomps = _s2fft_precomps(L, spin, nside, False, method)
 
         # Single spin-s inverse transform
         # This yields the complex spin-s field: f = Q + iU (for spin=2)
@@ -924,8 +959,7 @@ def _alm2map_core(
         # Scalar transform (spin=0)
         alms_complex = alms
 
-        # Generate precomputes
-        precomps = generate_precomputes_jax(L, spin, sampling, nside, False)
+        precomps = _s2fft_precomps(L, spin, nside, False, method)
 
         # Call s2fft inverse transform
         f_complex = spherical.inverse(
@@ -941,6 +975,28 @@ def _alm2map_core(
         )
 
         return jnp.real(f_complex)
+
+
+def _s2fft_precomps(L: int, spin: int, nside: int, forward: bool, method: str) -> list | None:
+    """Return the coefficients of the recursions that the transforms of s2fft are given.
+
+    The CUDA kernels of s2fft compute the Legendre step of ``'jax_cuda'`` only for the transforms
+    without precomputed coefficients, and build their own tables: they are given None.
+    """
+    if method == 'jax_cuda' and _s2fft_legendre_kernels():
+        return None
+    return generate_precomputes_jax(L, spin, 'healpix', nside, forward)
+
+
+def _s2fft_legendre_kernels() -> bool:
+    """Whether the option of s2fft that runs the Legendre step of ``'jax_cuda'`` on its CUDA kernels is on."""
+    config = getattr(s2fft, 'config', None)
+    if config is None:
+        return False
+    try:
+        return bool(config.read('S2FFT_EXP_PM_PSHT_LEGENDRE'))
+    except KeyError:
+        return False
 
 
 def bad_pixel_mask(m: ArrayLike) -> Bool[Array, '...']:
@@ -1041,8 +1097,7 @@ def _map2alm_core(
         sampling = 'healpix'
         spmd = False
 
-        # Generate precomputes for spin-s transform
-        precomps = generate_precomputes_jax(L, spin, sampling, nside, False)
+        precomps = _s2fft_precomps(L, spin, nside, False, method)
 
         # Single spin-s forward transform of the complex field Q + iU
         flm_pos = spherical.forward(
@@ -1080,7 +1135,7 @@ def _map2alm_core(
         sampling = 'healpix'
         spmd = False
 
-        precomps = generate_precomputes_jax(L, spin, sampling, nside, True)
+        precomps = _s2fft_precomps(L, spin, nside, True, method)
 
         flm_complex = spherical.forward(
             maps_complex,

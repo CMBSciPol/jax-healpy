@@ -1,14 +1,13 @@
 from collections.abc import Callable
 
 import healpy as hp
-import jax
 import jax.numpy as jnp
 import numpy as np
 import pytest
 
 import jax_healpy as jhp
 
-from .helpers import flm_hp_to_2d, requires_s2fft
+from .helpers import flm_hp_to_2d, requires_jax_cuda, requires_s2fft
 
 
 def test_map2alm_spin_iter(nside: int, lmax: int) -> None:
@@ -38,25 +37,13 @@ def test_map2alm_spin_iter(nside: int, lmax: int) -> None:
     np.testing.assert_allclose(np.asarray(b0), flm_hp_to_2d(bh, L), atol=atol, rtol=1e-8)
 
 
-def _has_jax_cuda() -> bool:
-    """Whether the CUDA kernel of s2fft can be used: an NVIDIA GPU and s2fft built with CUDA."""
-    try:
-        from s2fft.utils import healpix_ffts
-    except ImportError:
-        return False
-    return healpix_ffts._s2fft is not None and any(device.platform == 'gpu' for device in jax.devices())
-
-
 @requires_s2fft
 @pytest.mark.parametrize('default_method', ['jax'], indirect=True)  # run once: the method is explicit
 @pytest.mark.parametrize(
     'method',
     [
         'jax',
-        pytest.param(
-            'jax_cuda',
-            marks=pytest.mark.skipif(not _has_jax_cuda(), reason='requires a GPU and s2fft built with CUDA'),
-        ),
+        pytest.param('jax_cuda', marks=requires_jax_cuda),
     ],
 )
 @pytest.mark.parametrize('spin', [1, 2, 3])

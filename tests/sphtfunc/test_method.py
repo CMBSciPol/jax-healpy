@@ -1,3 +1,4 @@
+import os
 import sys
 import warnings
 from collections.abc import Callable
@@ -29,6 +30,8 @@ pytestmark = pytest.mark.parametrize('default_method', [FASTEST_METHOD], indirec
 # The function itself: during the tests, the default_method fixture replaces it in the module.
 select_default_method = sphtfunc._default_method
 
+S2FFT_HAS_CONFIG = sphtfunc._s2fft_is_available() and hasattr(sphtfunc.s2fft, 'config')
+
 
 def transforms(method: str | None) -> dict[str, Callable[[], object]]:
     """The functions that take a ``method`` argument, as calls without arguments."""
@@ -56,9 +59,10 @@ def installed(mocker: MockerFixture) -> Callable[..., None]:
     The selection of the default method is the real one, and it has not warned yet.
     """
 
-    def set_installed(*, ducc0: bool, s2fft: bool, backend: str = 'cpu') -> None:
+    def set_installed(*, ducc0: bool, s2fft: bool, cuda: bool = False, backend: str = 'cpu') -> None:
         mocker.patch.object(_ducc0, 'is_available', return_value=ducc0)
         mocker.patch.object(sphtfunc, '_s2fft_is_available', return_value=s2fft)
+        mocker.patch.object(sphtfunc, '_s2fft_cuda_is_available', return_value=s2fft and cuda)
         mocker.patch.object(jax, 'default_backend', return_value=backend)
         mocker.patch.object(sphtfunc, '_default_method', select_default_method)
         mocker.patch.object(sphtfunc, '_warned_slow_on_cpu', False)
@@ -115,17 +119,23 @@ def test_default_method_jax_requires_x64(installed: Callable[..., None]) -> None
 
 
 @pytest.mark.parametrize(
-    'ducc0, s2fft, backend, expected',
+    'ducc0, s2fft, cuda, backend, expected',
     [
-        (True, True, 'cpu', 'ducc0'),
-        (True, False, 'cpu', 'ducc0'),
-        (True, True, 'gpu', 'jax'),
-        (False, True, 'gpu', 'jax'),
+        (True, True, True, 'gpu', 'jax_cuda'),
+        (False, True, True, 'gpu', 'jax_cuda'),
+        (True, True, True, 'cpu', 'ducc0'),
+        (True, True, False, 'gpu', 'ducc0'),
+        (True, False, False, 'gpu', 'ducc0'),
+        (True, True, False, 'cpu', 'ducc0'),
+        (True, False, False, 'cpu', 'ducc0'),
+        (False, True, False, 'gpu', 'jax'),
     ],
 )
-def test_default_method(installed: Callable[..., None], ducc0: bool, s2fft: bool, backend: str, expected: str) -> None:
-    """ducc0 is the default on CPU when it is installed, the transforms of s2fft on the other devices."""
-    installed(ducc0=ducc0, s2fft=s2fft, backend=backend)
+def test_default_method(
+    installed: Callable[..., None], ducc0: bool, s2fft: bool, cuda: bool, backend: str, expected: str
+) -> None:
+    """'jax_cuda' is the default on a GPU with the CUDA plugin of s2fft, ducc0 otherwise, then 'jax'."""
+    installed(ducc0=ducc0, s2fft=s2fft, cuda=cuda, backend=backend)
     with warnings.catch_warnings():
         warnings.simplefilter('error')
         assert select_default_method() == expected
@@ -160,20 +170,11 @@ def test_explicit_method_jax_does_not_warn(installed: Callable[..., None]) -> No
             jhp.alm2map(alm, NSIDE, lmax=LMAX, pixwin=True, method='jax')
 
 
-def test_default_method_requires_s2fft_on_gpu(installed: Callable[..., None]) -> None:
-    """ducc0 is not used silently when JAX runs on a GPU: the transforms would leave it."""
-    installed(ducc0=True, s2fft=False, backend='gpu')
-    with pytest.raises(
-        ImportError, match=r"Missing optional library 's2fft'.*on GPU.*jax-healpy\[cuda13\].*method='ducc0'"
-    ):
-        select_default_method()
-
-
 @pytest.mark.parametrize('device', [jax.devices('cpu')[0], 'cpu'])
 def test_default_method_follows_the_default_device(installed: Callable[..., None], device: object) -> None:
     """On a GPU host, the computations sent to the CPU by jax.default_device use ducc0."""
-    installed(ducc0=True, s2fft=True, backend='gpu')
-    assert select_default_method() == 'jax'
+    installed(ducc0=True, s2fft=True, cuda=True, backend='gpu')
+    assert select_default_method() == 'jax_cuda'
     with jax.default_device(device):
         assert select_default_method() == 'ducc0'
 
@@ -354,3 +355,89 @@ def test_single_precision_mode() -> None:
         assert out.dtype == jnp.float32
     np.testing.assert_allclose(alms, expected, atol=1e-6, rtol=0)
     np.testing.assert_allclose(out, hp.alm2map(expected, NSIDE, lmax=LMAX), atol=1e-4, rtol=0)
+
+
+S2FFT_OPTIONS = {
+    'S2FFT_EXP_PM_PSHT_ENABLE': True,
+    'S2FFT_EXP_PM_PSHT_LEGENDRE': True,
+    'S2FFT_EXP_PM_PSHT_LEGENDRE_PRICE_MCEWEN': False,
+}
+
+
+class FakeS2fftConfig:
+    """The options of s2fft.config, restricted to those that a version of s2fft knows."""
+
+    def __init__(self, names: list[str]) -> None:
+        self.values = dict.fromkeys(names, 'unset')
+
+    def read(self, name: str) -> object:
+        return self.values[name]
+
+    def update(self, name: str, value: object) -> None:
+        if name not in self.values:
+            raise KeyError(name)
+        self.values[name] = value
+
+
+def test_set_s2fft_options(mocker: MockerFixture) -> None:
+    """jax-healpy runs 'jax_cuda' on the CUDA kernels of s2fft, with the classical recursion."""
+    mocker.patch.dict(os.environ, clear=True)
+    config = FakeS2fftConfig(list(S2FFT_OPTIONS))
+    sphtfunc._set_s2fft_options(config)
+    assert config.values == S2FFT_OPTIONS
+
+
+def test_set_s2fft_options_keeps_the_environment(mocker: MockerFixture) -> None:
+    """An option set by its environment variable, which s2fft read at import, is left alone."""
+    mocker.patch.dict(os.environ, {'S2FFT_EXP_PM_PSHT_ENABLE': '0'}, clear=True)
+    config = FakeS2fftConfig(list(S2FFT_OPTIONS))
+    sphtfunc._set_s2fft_options(config)
+    assert config.values == S2FFT_OPTIONS | {'S2FFT_EXP_PM_PSHT_ENABLE': 'unset'}
+
+
+def test_set_s2fft_options_without_the_options(mocker: MockerFixture) -> None:
+    """An s2fft without some of these options, or without options at all, is left as it is."""
+    mocker.patch.dict(os.environ, clear=True)
+    config = FakeS2fftConfig(['S2FFT_EXP_PM_PSHT_ENABLE'])
+    sphtfunc._set_s2fft_options(config)
+    assert config.values == {'S2FFT_EXP_PM_PSHT_ENABLE': True}
+    sphtfunc._set_s2fft_options(None)
+
+
+@pytest.mark.skipif(not S2FFT_HAS_CONFIG, reason='the installed s2fft has no options')
+def test_s2fft_options_are_set() -> None:
+    """Importing jax-healpy sets the options of the installed s2fft, unless the environment sets them."""
+    for name, value in S2FFT_OPTIONS.items():
+        if name not in os.environ:
+            assert sphtfunc.s2fft.config.read(name) is value
+
+
+@requires_s2fft
+@pytest.mark.parametrize('legendre_kernels', [False, True])
+@pytest.mark.parametrize('method', ['jax', 'jax_cuda'])
+@pytest.mark.parametrize('spin, forward', [(0, False), (0, True), (2, False)])
+def test_s2fft_precomps(mocker: MockerFixture, legendre_kernels: bool, method: str, spin: int, forward: bool) -> None:
+    """The coefficients of the recursions are passed to s2fft, unless its CUDA kernels compute the Legendre step.
+
+    The kernels of s2fft apply only to the transforms without precomputed coefficients.
+    """
+    mocker.patch.object(sphtfunc, '_s2fft_legendre_kernels', return_value=legendre_kernels)
+    precomps = sphtfunc._s2fft_precomps(LMAX + 1, spin, NSIDE, forward, method)
+    if method == 'jax_cuda' and legendre_kernels:
+        assert precomps is None
+    else:
+        expected = sphtfunc.generate_precomputes_jax(LMAX + 1, spin, 'healpix', NSIDE, forward)
+        assert len(precomps) == len(expected)
+        for actual, reference in zip(precomps, expected):
+            np.testing.assert_array_equal(actual, reference)
+
+
+@pytest.mark.parametrize('config, expected', [(None, False), ({'S2FFT_EXP_PM_PSHT_LEGENDRE': True}, True)])
+def test_s2fft_legendre_kernels(mocker: MockerFixture, config: dict | None, expected: bool) -> None:
+    """The Legendre step runs on the kernels of s2fft only with an s2fft that has the option, and with the option on."""
+    fake = None
+    if config is not None:
+        fake = FakeS2fftConfig(list(config))
+        fake.values.update(config)
+    mocker.patch.object(sphtfunc, 's2fft', mocker.Mock(config=fake), create=True)
+    assert sphtfunc._s2fft_legendre_kernels() is expected
