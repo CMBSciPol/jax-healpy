@@ -95,6 +95,15 @@ uv run zensical serve                             # live preview, after a first 
 
 Read the Docs also builds the site of each pull request: the link is in its checks.
 
+## Benchmarks
+
+`benchmarks/` holds the benchmarks of the pixel functions and of the spherical harmonic transforms
+against healpy: the commands `python -m benchmarks pixelfunc` and `python -m benchmarks sphtfunc`,
+each with a `run` and a `chart` subcommand, and the Slurm jobs of `benchmarks/slurm/`. The
+[Benchmarks](https://jax-healpy.readthedocs.io/en/latest/benchmarks/) page of the documentation
+shows their results and explains how to run them. Its charts are committed under
+`docs/benchmarks/`, with the results of the transforms that they are drawn from.
+
 ## Pull requests
 
 - A change that needs a decision is discussed in an issue first: a new dependency, a change of

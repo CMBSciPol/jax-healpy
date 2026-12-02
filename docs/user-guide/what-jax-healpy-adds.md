@@ -96,11 +96,14 @@ which is the GPU when JAX is installed with GPU support (see [Installation](inst
 
 - **Pixel functions.** Benchmarked on 10 million points against healpy, they run about 10
   times faster on CPU and up to 1000 times faster on GPU (Intel Xeon Gold 2648, NVIDIA Tesla
-  V100; see [Performance](../index.md#performance)).
+  V100; see [Benchmarks](../benchmarks.md#pixel-functions)).
 - **Spherical harmonic transforms.** They are computed by ducc0 on CPU, on all the physical
   cores, and by s2fft on GPU (see
   [Transform backends](../api/sphtfunc.md#transform-backends)). In 64-bit precision, they agree
-  with healpy to about $10^{-12}$ or better. They are not part of the benchmark against healpy.
+  with healpy to about $10^{-12}$ at low resolution; at nside 2048, the maps of s2fft differ
+  from those of healpy by $3 \times 10^{-8}$. On a GPU node, the transforms of ducc0, on the
+  cores of the CPU, are faster than those of s2fft on the GPU (see
+  [Benchmarks](../benchmarks.md#spherical-harmonic-transforms)).
 
 ## Additional functionality
 

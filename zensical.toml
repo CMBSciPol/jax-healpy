@@ -35,6 +35,7 @@ nav = [
       "api/sphtfunc.md",
       "api/clustering.md",
   ] },
+  { "Benchmarks" = "benchmarks.md" },
   { "Changelog" = "changelog.md" },
   { "Contributing" = "contributing.md" },
 ]

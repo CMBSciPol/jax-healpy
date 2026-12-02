@@ -42,7 +42,9 @@ up to twice slower. On Linux, the physical cores are read from the CPU topology;
 uses all the logical CPUs. The environment variable `DUCC0_NUM_THREADS` or, if it is not set,
 `OMP_NUM_THREADS` sets the number of threads instead.
 
-`'jax_cuda'` shortens the compilation of the transforms on GPU. It requires s2fft to be
+`'jax_cuda'` shortens the compilation of the transforms on GPU: on an NVIDIA H100, the first call
+of a transform is 5.9 to 41 times shorter than with `'jax'`, and the next ones take the same time
+(see [Benchmarks](../benchmarks.md#spherical-harmonic-transforms)). It requires s2fft to be
 [built from source with CUDA](https://github.com/astro-informatics/s2fft#cuda-extension-support).
 
 The maps to transform must be real: complex maps raise a `TypeError`.
