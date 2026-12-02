@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The error that `find_kmeans_clusters` raises when `n_regions` exceeds `max_centroids` names the function and gives both values, instead of a `get_clusters` function and a `comp_sep` module that are not in jax-healpy (#102)
 - `normalize_by_first_occurrence` numbers the labels from 0 in the order of their first occurrence, whatever their number: with fewer distinct labels than `n_regions`, the first one was numbered `n_regions` minus their number, and with more, the first ones were merged into 0. The labels met after the first `n_regions` ones become `UNSEEN` (#105)
 - `pix2loc`, `pix2ang` and `pix2vec` raise a `TypeError` for pixel indices that are not integers, instead of truncating them in the NESTED ordering (#108)
+- Fixed `pix2loc`, `pix2ang`, `pix2vec` and `ring2nest` assigning the first or last pixel of some polar cap rings to the neighbouring ring, in RING ordering. This affected nside >= 4096 in single precision, and nside >= 2**26 with x64. The new behaviour matches healpy (#110)
 
 ## [0.9.0] - 2026-11-17
 
