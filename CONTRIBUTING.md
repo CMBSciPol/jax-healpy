@@ -24,14 +24,20 @@ the git hooks:
 ```bash
 git clone https://github.com/CMBSciPol/jax-healpy.git
 cd jax-healpy
-uv sync --all-extras  # add --group cuda for NVIDIA GPUs, with CUDA 13
+uv sync --extra cpu  # add --extra cuda13 for NVIDIA GPUs, with CUDA 13
 uv run prek install
 ```
 
-The environment holds the `dev` group, with the tools of the tests, of the documentation and of
-the hooks. `--all-extras` adds ducc0 and s2fft, the libraries of the spherical harmonic
-transforms. s2fft is installed from its GitHub repository: its latest release computes wrong
-polarized transforms on HEALPix maps.
+The environment holds the `dev` group: the tools of the tests, of the documentation and of the
+hooks, and s2fft, which computes the spherical harmonic transforms on GPU, without its CUDA
+plugin. `--extra cpu` adds ducc0, which computes them on CPU, and `--extra cuda13` or
+`--extra cuda12` the CUDA plugins of JAX and s2fft. s2fft and its plugins are installed from
+the GitHub repository of s2fft: its latest release computes wrong polarized transforms on
+HEALPix maps, and it has no plugin.
+
+When uv resolves s2fft again, as `uv lock --upgrade-package s2fft` does, it builds the metadata
+of the plugins, and their build requires a JAX that has no wheels for Python 3.15: pass a
+Python version supported by JAX, as in `uv lock --upgrade-package s2fft --python 3.12`.
 
 The hooks run at each commit on the staged files, with [prek](https://github.com/j178/prek):
 ruff, also on the notebooks, pycln, bandit, zizmor on the workflows, the stripping of the

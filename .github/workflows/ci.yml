@@ -112,14 +112,15 @@ jobs:
             jax: ">=0.10,<0.11"
           - version: "3.14"
             jax: ">=0.12"
-        # The libraries of the spherical harmonic transforms: ducc0 (cpu) and s2fft (gpu)
-        extras: ["--extra cpu --extra gpu"]
+        # The libraries of the spherical harmonic transforms: ducc0 (cpu extra) and s2fft, without
+        # its CUDA plugin (dev group)
+        extras: ["--extra cpu"]
         include:
           # The installation for CPU, in which s2fft is missing
           - python:
               version: "3.14"
               jax: ">=0.12"
-            extras: "--extra cpu"
+            extras: "--extra cpu --no-install-package s2fft"
             suffix: ", without s2fft"
 
     steps:
@@ -157,7 +158,7 @@ jobs:
       - name: Configure the compilation cache of JAX
         id: jax-cache-config
         env:
-          VARIANT: ${{ matrix.extras == '--extra cpu' && 'cpu' || 'cpu-gpu' }}
+          VARIANT: ${{ matrix.suffix && 'cpu' || 'cpu-s2fft' }}
           PYTHON_VERSION: ${{ matrix.python.version }}
           LOCK_HASH: ${{ hashFiles('uv.lock') }}
         run: |

@@ -370,10 +370,17 @@ def test_synalm_mmax_raises() -> None:
         pytest.param(lambda ell: np.ones(ell.shape, dtype=int), id='int'),
     ],
 )
-def test_synfast_spectrum_dtype(x64: bool, pol_nside, pol_lmax, make_cl, pol) -> None:
-    """Weakly typed float64 or integer spectra draw alms in the precision of JAX."""
+def test_synfast_spectrum_dtype(x64: bool, default_method: str, pol_nside, pol_lmax, make_cl, pol) -> None:
+    """Weakly typed float64 or integer spectra draw alms in the precision of JAX.
+
+    The transforms of s2fft require 64-bit precision: in 32-bit precision, only those of ducc0 run.
+    """
     cl = make_cl(jnp.arange(pol_lmax + 1))
     cls = [cl, cl, cl, 0 * cl] if pol else cl
+    if not x64 and default_method != 'ducc0':
+        with pytest.raises(RuntimeError, match='require 64-bit precision'):
+            jhp.synfast(jax.random.PRNGKey(0), cls, pol_nside, lmax=pol_lmax, new=True, alm=True)
+        return
 
     map_synth, alms = jhp.synfast(jax.random.PRNGKey(0), cls, pol_nside, lmax=pol_lmax, new=True, alm=True)
 
