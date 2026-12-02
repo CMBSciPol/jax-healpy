@@ -129,6 +129,18 @@ Once the pull request is merged, create the release `vX.Y.Z` on GitHub, with a n
 `main`. The `Release to PyPI` workflow publishes the package to PyPI. It fails, and publishes
 nothing, if the changelog of the tag has no section for the version.
 
+Zenodo archives each published release, through a webhook of the repository, and gives it a
+DOI. The concept DOI, [10.5281/zenodo.24751501](https://doi.org/10.5281/zenodo.24751501), which
+the badge, the citation of the README and `CITATION.cff` give, designates all the versions and
+resolves to the latest one. Check that it resolves to the new version:
+
+```bash
+curl -sL https://zenodo.org/api/records/24751501 | jq -r .metadata.version  # prints vX.Y.Z
+```
+
+If it does not, the deliveries of the webhook, under *Settings → Webhooks* on GitHub, give
+Zenodo's answer to the release events.
+
 If the release is created before the changelog is dated, the workflow fails and publishes
 nothing, but the release and its tag exist. Delete them, date the changelog, then create the
 release again, with the same version:

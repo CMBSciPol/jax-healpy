@@ -4,6 +4,8 @@ title: >-
 message: >-
   If you use this software, please cite it using the metadata from this file.
 type: software
+# The concept DOI on Zenodo: it designates all the versions, and resolves to the latest one
+doi: 10.5281/zenodo.24751501
 authors:
   - family-names: "Chanial"
     given-names: "Pierre"
