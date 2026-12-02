@@ -9,7 +9,7 @@ This project provides a comprehensive JAX-native implementation of HEALPix (Hier
 [![License](https://img.shields.io/github/license/CMBSciPol/jax-healpy)](https://github.com/CMBSciPol/jax-healpy/blob/main/LICENSE)
 [![CI](https://github.com/CMBSciPol/jax-healpy/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/CMBSciPol/jax-healpy/actions/workflows/ci.yml?query=branch%3Amain)
 [![Documentation](https://img.shields.io/readthedocs/jax-healpy/latest)](https://jax-healpy.readthedocs.io/en/latest/)
-[![DOI](https://zenodo.org/badge/1144141842.svg)](https://zenodo.org/badge/latestdoi/1144141842)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24751501.svg)](https://doi.org/10.5281/zenodo.24751501)
 
 ## Key Features
 
@@ -137,6 +137,7 @@ If you use jax-healpy in your research, please cite:
 ```bibtex
 @software{jax_healpy,
     author = {Chanial, Pierre and Kabalan, Wassim and Biquard, Simon and Morshed, Magdy and Basyrov, Artem},
+    doi = {10.5281/zenodo.24751501},
     license = {GPL-3.0-or-later},
     title = {{jax-healpy: Differentiable implementation of HEALPix functions and extensions in JAX}},
     url = {https://github.com/CMBSciPol/jax-healpy},
