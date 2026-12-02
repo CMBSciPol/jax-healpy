@@ -62,8 +62,9 @@ sets 64-bit precision by default, as the examples assume. The tests marked `slow
 by default, and the CI does not run them. The CI runs the suite on Python 3.11 to 3.13 with the
 oldest supported version of JAX, and on Python 3.14 with the latest one, with and without s2fft.
 On a pull request whose changed files cannot affect the tests, such as `README.md` or the
-Markdown pages of the documentation, the test jobs skip their steps: the files are listed in the
-`changes` job of `.github/workflows/ci.yml`.
+Markdown pages of the documentation, the test jobs are skipped: the files are listed in the
+`changes` job of `.github/workflows/ci.yml`. The `Tests` check sums up the test jobs, and it is
+the one that a pull request needs to pass: it succeeds when they all passed or were skipped.
 
 Most of the time of the tests goes to the compilation of the JAX programs, and the tests drop the
 programs compiled by a module once it is done, to bound their memory. A persistent compilation

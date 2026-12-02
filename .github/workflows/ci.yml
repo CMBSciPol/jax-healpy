@@ -44,7 +44,8 @@ jobs:
         run: uv run --locked --only-group hooks prek run --all-files --show-diff-on-failure --color=always
 
   # The tests always run on a push to main and on a manual run. On a pull request, they are
-  # skipped when none of the files it changes can affect them (#98).
+  # skipped when none of the files it changes can affect them (#98). The ruleset of main
+  # requires the check of the tests job, which sums up their results (#119).
   changes:
     name: Detect the changes that can affect the tests
     runs-on: ubuntu-latest
@@ -94,6 +95,7 @@ jobs:
   test:
     name: Run tests on Python ${{ matrix.python.version }}${{ matrix.suffix }}
     needs: changes
+    if: needs.changes.outputs.tests == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -120,21 +122,13 @@ jobs:
             extras: "--extra cpu"
             suffix: ", without s2fft"
 
-    # The required checks are named after the matrix, which is not expanded when the job is
-    # skipped: the jobs always run, and skip their steps when no change can affect the tests.
     steps:
-      - name: Skip the tests
-        if: needs.changes.outputs.tests != 'true'
-        run: echo "No file changed by the pull request can affect the tests."
-
       - name: Checkout project
-        if: needs.changes.outputs.tests == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Install uv and set up environment
-        if: needs.changes.outputs.tests == 'true'
         uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           version: "0.12.19"
@@ -142,7 +136,6 @@ jobs:
           python-version: ${{ matrix.python.version }}
 
       - name: Install dependencies
-        if: needs.changes.outputs.tests == 'true'
         env:
           EXTRAS: ${{ matrix.extras }}
         # EXTRAS holds several options: it is split into words on purpose
@@ -151,7 +144,6 @@ jobs:
       # Override the locked JAX version. The following steps use --no-sync, so that uv run
       # does not reinstall the locked version.
       - name: Install JAX ${{ matrix.python.jax }}
-        if: needs.changes.outputs.tests == 'true'
         env:
           JAX_SPEC: ${{ matrix.python.jax }}
         run: |
@@ -164,7 +156,6 @@ jobs:
       # own cache.
       - name: Configure the compilation cache of JAX
         id: jax-cache-config
-        if: needs.changes.outputs.tests == 'true'
         env:
           VARIANT: ${{ matrix.extras == '--extra cpu' && 'cpu' || 'cpu-gpu' }}
           PYTHON_VERSION: ${{ matrix.python.version }}
@@ -180,7 +171,6 @@ jobs:
       # the job is restored, and the programs that did not change are not compiled again.
       - name: Restore the compilation cache of JAX
         id: jax-cache
-        if: needs.changes.outputs.tests == 'true'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.JAX_COMPILATION_CACHE_DIR }}
@@ -191,7 +181,6 @@ jobs:
       # tests: a runner that runs out of memory stops without a log. The number of entries of
       # the compilation cache, before and after the tests, tells how many programs were compiled.
       - name: Run tests
-        if: needs.changes.outputs.tests == 'true'
         run: |
           grep -m 1 'model name' /proc/cpuinfo
           free -m
@@ -201,17 +190,36 @@ jobs:
           uv run --no-sync pytest -vv -n auto -m "not slow"
 
       - name: Show the peak memory used during the tests
-        if: ${{ !cancelled() && needs.changes.outputs.tests == 'true' }}
+        if: ${{ !cancelled() }}
         run: |
           echo "Peak memory used: $(sort -n "${RUNNER_TEMP}/memory.log" | tail -n 1) MB"
           echo "Entries of the compilation cache: $(find "${JAX_COMPILATION_CACHE_DIR}" -type f | wc -l)"
 
       - name: Save the compilation cache of JAX
-        if: ${{ !cancelled() && needs.changes.outputs.tests == 'true' && steps.jax-cache.outputs.cache-hit != 'true' }}
+        if: ${{ !cancelled() && steps.jax-cache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.JAX_COMPILATION_CACHE_DIR }}
           key: ${{ steps.jax-cache.outputs.cache-primary-key }}
+
+  # The check required by the ruleset of main in place of those of the test jobs, whose names
+  # follow the matrix: it succeeds when the tests passed or were skipped, and fails otherwise.
+  # It runs under always(): under !cancelled(), a cancelled run would leave it skipped, which a
+  # required check counts as a success.
+  tests:
+    name: Tests
+    needs: [changes, test]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check the results of the test jobs
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          TEST: ${{ needs.test.result }}
+        run: |
+          echo "Detection of the changes: ${CHANGES}, tests: ${TEST}"
+          [ "${CHANGES}" = success ] && { [ "${TEST}" = success ] || [ "${TEST}" = skipped ]; }
 
   docs:
     name: Build documentation
