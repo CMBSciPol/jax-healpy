@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-02
+
 ### Changed
 
 - `pix2loc`, `pix2ang` and `pix2vec` in the RING ordering compute on 32-bit pixel indices when `nside` allows it, as in the NESTED ordering: under x64, on a CPU without AVX-512, `pix2loc` runs up to three times faster (#108)
@@ -178,7 +180,8 @@ Initial tagged release.
 - `nside2npix`, `npix2nside`, `nside2order`, `order2nside`, `order2npix`, `npix2order`, `nside2resol` and `nside2pixarea`
 - `isnsideok`, `isnpixok` and `maptype`
 
-[unreleased]: https://github.com/CMBSciPol/jax-healpy/compare/v0.9.0...HEAD
+[unreleased]: https://github.com/CMBSciPol/jax-healpy/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/CMBSciPol/jax-healpy/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/CMBSciPol/jax-healpy/compare/v0.8.2...v0.9.0
 [0.8.2]: https://github.com/CMBSciPol/jax-healpy/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/CMBSciPol/jax-healpy/compare/v0.8...v0.8.1
