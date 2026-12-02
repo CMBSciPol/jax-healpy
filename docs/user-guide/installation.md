@@ -37,7 +37,9 @@ pip install "jax-healpy[cuda13]"
 The extras `cuda12` and `cuda13` also install the GPU version of JAX for this version of CUDA,
 `jax[cuda12]` or `jax[cuda13]`, as described in its
 [installation guide](https://docs.jax.dev/en/latest/installation.html), and the CUDA plugin of s2fft,
-which `method='jax_cuda'` requires. An environment holds only one of them.
+which `method='jax_cuda'` requires. An environment holds only one of them. With them, the transforms
+that run on the GPU use `method='jax_cuda'` by default, and the others ducc0, if it is installed (see
+the [transform backends](../api/sphtfunc.md#transform-backends)).
 
 !!! warning "The extras `cuda12` and `cuda13` currently require s2fft from GitHub"
     s2fft 1.5.0, its latest release, computes the transforms of polarization on HEALPix maps with errors

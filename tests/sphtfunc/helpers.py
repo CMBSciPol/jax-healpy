@@ -9,7 +9,9 @@ draws, so that the tests also run when only ducc0 is installed:
 """
 
 import importlib.util
+import warnings
 
+import jax
 import numpy as np
 import pytest
 
@@ -19,8 +21,33 @@ S2FFT_IS_INSTALLED = importlib.util.find_spec('s2fft') is not None
 requires_ducc0 = pytest.mark.skipif(not DUCC0_IS_INSTALLED, reason='ducc0 is not installed')
 requires_s2fft = pytest.mark.skipif(not S2FFT_IS_INSTALLED, reason='s2fft is not installed')
 
-# The transform backends of the libraries that are installed
-METHODS = [method for method, installed in [('jax', S2FFT_IS_INSTALLED), ('ducc0', DUCC0_IS_INSTALLED)] if installed]
+
+def _jax_cuda_is_available() -> bool:
+    """Whether method='jax_cuda' can run: the CUDA plugin of s2fft and an NVIDIA GPU."""
+    if not S2FFT_IS_INSTALLED:
+        return False
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')  # the warning of s2fft when its CUDA plugin is not installed
+        from s2fft.utils import healpix_ffts
+    return healpix_ffts._s2fft is not None and any(device.platform == 'gpu' for device in jax.devices())
+
+
+JAX_CUDA_IS_AVAILABLE = _jax_cuda_is_available()
+
+requires_jax_cuda = pytest.mark.skipif(
+    not JAX_CUDA_IS_AVAILABLE, reason='requires an NVIDIA GPU and the CUDA plugin of s2fft'
+)
+
+# The transform backends that can run
+METHODS = [
+    method
+    for method, available in [
+        ('jax', S2FFT_IS_INSTALLED),
+        ('ducc0', DUCC0_IS_INSTALLED),
+        ('jax_cuda', JAX_CUDA_IS_AVAILABLE),
+    ]
+    if available
+]
 
 
 def hp_indices(L: int) -> tuple[np.ndarray, np.ndarray]:

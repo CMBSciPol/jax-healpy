@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Breaking:** the `gpu` extra is replaced by `cuda12` and `cuda13`, which install s2fft with its CUDA plugin, which `method='jax_cuda'` requires, and JAX for CUDA 12 or 13: `pip install "jax-healpy[gpu]" "jax[cuda13]"` becomes `pip install "jax-healpy[cuda13]"`. Like the `gpu` extra, they require an s2fft more recent than 1.5.0, which is not released yet (#122)
 - **Breaking:** in 32-bit precision, the transforms of s2fft, `method='jax'` and `'jax_cuda'`, raise a `RuntimeError`, as s2fft no longer computes its Wigner-d recursions without 64-bit precision. They lost accuracy as the resolution grew, with relative differences to healpy of $10^{-4}$ at nside 64. The transforms of ducc0 still run in 32-bit precision (#122)
+- The default method of the transforms depends on the CUDA plugin of s2fft. It is `'jax_cuda'` when the computations run on a GPU and the plugin is installed, as the extras `cuda12` and `cuda13` install it. Otherwise it is `'ducc0'` if ducc0 is installed, including on a GPU, from which the data are transferred to the CPU. Before, the default on a GPU was `'jax'`, and without s2fft an `ImportError` was raised (#123)
+- With a version of s2fft that has the options `S2FFT_EXP_PM_PSHT_ENABLE`, `S2FFT_EXP_PM_PSHT_LEGENDRE` and `S2FFT_EXP_PM_PSHT_LEGENDRE_PRICE_MCEWEN`, jax-healpy sets them to `True`, `True` and `False` when it is imported, unless their environment variables are set: `'jax_cuda'` then computes the Fourier transforms along the rings and the Legendre step on the CUDA kernels of s2fft (#123)
 
 ## [0.10.0] - 2026-12-02
 
