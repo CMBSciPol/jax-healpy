@@ -1,3 +1,4 @@
+import healpy
 import jax.numpy as jnp
 import jax.random as jr
 import numpy as np
@@ -114,6 +115,12 @@ def test_pix2xyf(nside, ipix, expected_xyf):
 )
 def test_ring2nest(nside: int, ipix_ring: int, expected_ipix_nest: int):
     assert_array_equal(hp.ring2nest(nside, ipix_ring), expected_ipix_nest)
+
+
+@pytest.mark.parametrize('nside', [4096, 8192, 2**26, 2**29])
+def test_ring2nest_cap_ring_boundaries_match_healpy(nside: int, cap_ring_boundaries: np.ndarray) -> None:
+    actual = hp.ring2nest(nside, jnp.asarray(cap_ring_boundaries))
+    assert_array_equal(actual, healpy.ring2nest(nside, cap_ring_boundaries))
 
 
 @pytest.mark.parametrize(

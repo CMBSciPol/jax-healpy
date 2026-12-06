@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Fixed `pix2loc`, `pix2ang`, `pix2vec` and `ring2nest` assigning the first or last pixel of some polar cap rings to the neighbouring ring, in RING ordering. This affected nside >= 4096 in single precision, and nside >= 2**26 with x64. The new behaviour matches healpy (#110)
+
 ## [0.10.0] - 2026-12-02
 
 ### Changed
