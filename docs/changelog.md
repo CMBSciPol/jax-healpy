@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The `gpu` extra requires s2fft 1.6.0 or later (#125)
+
+### Removed
+
+- `precompute_temperature_harmonic_transforms` and `precompute_polarization_harmonic_transforms`, whose recursion coefficients s2fft 1.6.0 deprecates and its transforms ignore (#125)
+
 ## [0.10.0] - 2026-12-02
 
 ### Changed

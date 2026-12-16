@@ -8,9 +8,6 @@ import jax_healpy as jhp
 
 from .helpers import flm_hp_to_2d
 
-# TODO: test that precompute is faster?     'precompute_temperature_harmonic_transforms',
-# 'precompute_polarization_harmonic_transforms',
-
 
 @pytest.fixture(scope='session')
 def cla(data_path: Path) -> np.ndarray:

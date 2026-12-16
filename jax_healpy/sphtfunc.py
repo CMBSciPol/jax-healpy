@@ -41,7 +41,6 @@ _s2fft_logger_disabled = _s2fft_logger.disabled
 _s2fft_logger.disabled = True
 try:
     with warnings.catch_warnings():
-        from s2fft.recursions.price_mcewen import generate_precomputes_jax
         from s2fft.transforms import spherical
 except ImportError:
     _S2FFT_IS_AVAILABLE = False
@@ -66,8 +65,6 @@ __all__ = [
     'map2alm',
     'map2alm_spin',
     'pixwin',
-    'precompute_polarization_harmonic_transforms',
-    'precompute_temperature_harmonic_transforms',
     'smoothalm',
     'smoothing',
     'synalm',
@@ -97,105 +94,6 @@ def requires_s2fft(func: Callable[Param, ReturnType]) -> Callable[Param, ReturnT
         return func(*args, **kwargs)
 
     return wrapper
-
-
-@requires_s2fft
-def precompute_temperature_harmonic_transforms(
-    nside: int, lmax: int | None = None, sampling: str = 'healpix', pix2harm: bool = False
-) -> list:
-    r"""Precompute the recursion coefficients of the scalar transforms of s2fft.
-
-    These are the coefficients of the Price-McEwen recursion, from which s2fft computes the
-    Wigner $d$-functions of its spin 0 transforms at `nside` and `lmax`. They are returned by
-    `s2fft.recursions.price_mcewen.generate_precomputes_jax`.
-
-    !!! note
-        The transforms of jax-healpy compute their own coefficients and do not take these ones:
-        they serve to call the transforms of s2fft directly, with their `precomps` argument.
-
-    Parameters
-    ----------
-    nside : int
-        The resolution of the maps.
-    lmax : int, optional
-        The maximum multipole $\ell_\mathrm{max}$. If None, `3 * nside - 1`.
-    sampling : str, optional
-        The sampling scheme of s2fft.
-    pix2harm : bool, optional
-        If True, the coefficients of the forward transform, from a map to its coefficients, and
-        otherwise those of the inverse transform.
-
-    Returns
-    -------
-    list
-        The recursion coefficients, as returned by s2fft.
-
-    Raises
-    ------
-    ImportError
-        If s2fft is not installed.
-
-    Examples
-    --------
-    >>> import jax_healpy as jhp
-    >>> precomps = jhp.precompute_temperature_harmonic_transforms(16, pix2harm=True)
-    """
-    if lmax is None:
-        L = 3 * nside
-    else:
-        L = lmax + 1
-
-    return generate_precomputes_jax(L, spin=0, sampling=sampling, nside=nside, forward=pix2harm)
-
-
-@requires_s2fft
-def precompute_polarization_harmonic_transforms(
-    nside: int, lmax: int | None = None, sampling: str = 'healpix', pix2harm: bool = False
-) -> list:
-    r"""Precompute the recursion coefficients of the spin 2 transforms of s2fft.
-
-    These are the coefficients of the Price-McEwen recursion, from which s2fft computes the
-    Wigner $d$-functions of its spin 2 transforms at `nside` and `lmax`. They are returned by
-    `s2fft.recursions.price_mcewen.generate_precomputes_jax`. Those of spin $-2$ are not needed:
-    the polarized transforms deduce the spin $-2$ coefficients of the maps from the spin 2 ones.
-
-    !!! note
-        The transforms of jax-healpy compute their own coefficients and do not take these ones:
-        they serve to call the transforms of s2fft directly, with their `precomps` argument.
-
-    Parameters
-    ----------
-    nside : int
-        The resolution of the maps.
-    lmax : int, optional
-        The maximum multipole $\ell_\mathrm{max}$. If None, `3 * nside - 1`.
-    sampling : str, optional
-        The sampling scheme of s2fft.
-    pix2harm : bool, optional
-        If True, the coefficients of the forward transform, from the maps to their coefficients,
-        and otherwise those of the inverse transform.
-
-    Returns
-    -------
-    list
-        The recursion coefficients of the spin 2 transforms, as returned by s2fft.
-
-    Raises
-    ------
-    ImportError
-        If s2fft is not installed.
-
-    Examples
-    --------
-    >>> import jax_healpy as jhp
-    >>> precomps = jhp.precompute_polarization_harmonic_transforms(16, pix2harm=True)
-    """
-    if lmax is None:
-        L = 3 * nside
-    else:
-        L = lmax + 1
-
-    return generate_precomputes_jax(L, spin=2, sampling=sampling, nside=nside, forward=pix2harm)
 
 
 def _compute_beam_window(lmax: int, fwhm: float = 0.0, sigma: float | None = None) -> ArrayLike:
@@ -860,7 +758,6 @@ def _alm2map_core(
             alms = _alm_hp_to_2d(alms, lmax)
 
     sampling = 'healpix'
-    spmd = False
 
     # For spin transforms, use single-transform approach
     # Reference: healpy alm2map_spin convention
@@ -874,9 +771,6 @@ def _alm2map_core(
         # For spin=2 with E and B modes: _s a_lm = -(E_lm + i B_lm)
         alm_spin = -(alm_plus + 1j * alm_minus)
 
-        # Generate precomputes for spin-s transform
-        precomps = generate_precomputes_jax(L, spin, sampling, nside, False)
-
         # Single spin-s inverse transform
         # This yields the complex spin-s field: f = Q + iU (for spin=2)
         f = spherical.inverse(
@@ -887,8 +781,6 @@ def _alm2map_core(
             sampling=sampling,
             method=method,
             reality=False,  # Complex output
-            precomps=precomps,
-            spmd=spmd,
         )
 
         # Extract Q and U as real and imaginary parts
@@ -901,9 +793,6 @@ def _alm2map_core(
         # Scalar transform (spin=0)
         alms_complex = alms
 
-        # Generate precomputes
-        precomps = generate_precomputes_jax(L, spin, sampling, nside, False)
-
         # Call s2fft inverse transform
         f_complex = spherical.inverse(
             alms_complex,
@@ -913,8 +802,6 @@ def _alm2map_core(
             sampling=sampling,
             method=method,
             reality=True,  # Real output for scalar
-            precomps=precomps,
-            spmd=spmd,
         )
 
         return jnp.real(f_complex)
@@ -1016,10 +903,6 @@ def _map2alm_core(
         L = lmax + 1
 
         sampling = 'healpix'
-        spmd = False
-
-        # Generate precomputes for spin-s transform
-        precomps = generate_precomputes_jax(L, spin, sampling, nside, False)
 
         # Single spin-s forward transform of the complex field Q + iU
         flm_pos = spherical.forward(
@@ -1030,8 +913,6 @@ def _map2alm_core(
             sampling=sampling,
             method=method,
             reality=False,  # Complex input
-            precomps=precomps,
-            spmd=spmd,
             iter=iter,
         )
 
@@ -1055,9 +936,6 @@ def _map2alm_core(
         L = lmax + 1
 
         sampling = 'healpix'
-        spmd = False
-
-        precomps = generate_precomputes_jax(L, spin, sampling, nside, True)
 
         flm_complex = spherical.forward(
             maps_complex,
@@ -1067,8 +945,6 @@ def _map2alm_core(
             sampling=sampling,
             method=method,
             reality=True,  # Real scalar field
-            precomps=precomps,
-            spmd=spmd,
             iter=iter,
         )
 
