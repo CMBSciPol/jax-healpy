@@ -65,11 +65,6 @@ $a_{\ell, -m} = (-1)^m a_{\ell m}^*$.
 ::: jax_healpy.sphtfunc.map2alm_spin
 ::: jax_healpy.sphtfunc.alm2map_spin
 
-## Precomputations
-
-::: jax_healpy.sphtfunc.precompute_temperature_harmonic_transforms
-::: jax_healpy.sphtfunc.precompute_polarization_harmonic_transforms
-
 ## Power Spectra
 
 ::: jax_healpy.sphtfunc.anafast
